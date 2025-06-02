@@ -2,11 +2,10 @@
 ## Description: Gamepad UI enhancement for display of market pricing data
 ## Author: Navarill
 ## Version: 4.0.0
-## APIVersion: 101045 101046
+## APIVersion: 101046
 ## AddOnVersion: 040000
-## DependsOn: LibAddonMenu-2.0>=39
-## PCDependsOn: LibAddonMenu-2.0>=39
-## ConsoleDependsOn: LibHarvensAddonSettings>20003
+## PCDependsOn: LibAddonMenu-2.0>=40
+## ConsoleDependsOn: LibHarvensAddonSettings>20004
 ## OptionalDependsOn: ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
 ## SavedVariables: GamepadPlus_Data
 
