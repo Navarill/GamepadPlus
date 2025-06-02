@@ -3,7 +3,7 @@
 ## Author: Navarill
 ## Version: 4.0.0
 ## APIVersion: 101046
-## AddOnVersion: 040000
+## AddOnVersion: 40000
 ## PCDependsOn: LibAddonMenu-2.0>=40
 ## ConsoleDependsOn: LibHarvensAddonSettings>20004
 ## OptionalDependsOn: ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
