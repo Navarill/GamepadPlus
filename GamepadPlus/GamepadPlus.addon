@@ -5,9 +5,9 @@
 ## APIVersion: 101046
 ## AddOnVersion: 40000
 ## PCDependsOn: LibAddonMenu-2.0>=40
-## ConsoleDependsOn: LibHarvensAddonSettings>20004
-## OptionalDependsOn: ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
-## SavedVariables: GamepadPlus_Data
+## ConsoleDependsOn: LibHarvensAddonSettings>20006
+## OptionalDependsOn: LibDebugLogger>=268 ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
+## SavedVariables: GamepadPlusSV
 
 ; This Add-On is not created by, affiliated with or sponsored by ZeniMax Media Inc. or its affiliates.
 ; The Elder Scrolls® and related logos are registered trademarks or trademarks of ZeniMax Media Inc. in
