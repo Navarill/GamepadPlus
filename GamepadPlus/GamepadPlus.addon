@@ -7,7 +7,7 @@
 ## PCDependsOn: LibAddonMenu-2.0>=40
 ## ConsoleDependsOn: LibHarvensAddonSettings>20006
 ## OptionalDependsOn: LibDebugLogger>=268 ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
-## SavedVariables: GamepadPlusSV
+## SavedVariables: GamepadPlusSavedVars
 
 PC\GamepadPlus.lua
 PC\Settings.lua

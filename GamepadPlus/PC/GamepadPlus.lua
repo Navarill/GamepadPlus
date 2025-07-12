@@ -268,8 +268,8 @@ function GPP.OnAddOnLoaded(eventCode, addOnName)
 	EVENT_MANAGER:UnregisterForEvent(GPP.name, eventCode)
 	
 	-- Load saved variables
-	GPP.accountSavedVars = ZO_SavedVars:NewAccountWide("GamepadPlusSV", 1, nil, GPP.defaults)
-    GPP.characterSavedVars = ZO_SavedVars:NewCharacterIdSettings("GamepadPlusSV", 1, nil, GPP.defaults)
+	GPP.accountSavedVars = ZO_SavedVars:NewAccountWide("GamepadPlusSavedVars", 1, nil, GPP.defaults)
+    GPP.characterSavedVars = ZO_SavedVars:NewCharacterIdSettings("GamepadPlusSavedVars", 1, nil, GPP.defaults)
 
     if GPP.characterSavedVars.accountwide then
         GPP.savedVars = GPP.accountSavedVars
