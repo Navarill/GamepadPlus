@@ -3,8 +3,8 @@
 ## Author: Navarill
 ## Version: 4.0.0
 ## AddOnVersion: 40000
-## APIVersion: 101047 101048
-## PCDependsOn: LibAddonMenu-2.0>=40
+## APIVersion: 101048 101049
+## PCDependsOn: LibAddonMenu-2.0>=41
 ## ConsoleDependsOn: LibHarvensAddonSettings>20007
 ## OptionalDependsOn: LibDebugLogger>=268 ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
 ## SavedVariables: GamepadPlusSavedVars
