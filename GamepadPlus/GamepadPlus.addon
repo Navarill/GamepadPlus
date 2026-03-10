@@ -3,10 +3,10 @@
 ## Author: Navarill
 ## Version: 4.0.0
 ## AddOnVersion: 40000
-## APIVersion: 101048 101049
+## APIVersion: 101049
 ## PCDependsOn: LibAddonMenu-2.0>=41
-## ConsoleDependsOn: LibHarvensAddonSettings>20007
-## OptionalDependsOn: LibDebugLogger>=268 ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
+## ConsoleDependsOn: LibHarvensAddonSettings>20102
+## OptionalDependsOn: LibDebugLogger>=274 ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
 ## SavedVariables: GamepadPlusSavedVars
 
 PC\GamepadPlus.lua
