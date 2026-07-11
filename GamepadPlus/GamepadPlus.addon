@@ -6,7 +6,7 @@
 ## APIVersion: 101050 101051
 ## PCDependsOn: LibAddonMenu-2.0>=43
 ## ConsoleDependsOn: LibHarvensAddonSettings>20108
-## OptionalDependsOn: LibDebugLogger>=307 ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
+## OptionalDependsOn: LibDebugLogger ArkadiusTradeTools LibEsoHubPrices MasterMerchant TamrielTradeCentre
 ## SavedVariables: GamepadPlusSavedVars
 
 PC\GamepadPlus.lua
