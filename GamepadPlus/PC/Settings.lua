@@ -8,21 +8,23 @@
 ]]
 
 function GamepadPlus.LoadSettings()
-	local GPP = GamepadPlus
 	local LAM = LibAddonMenu2
+	if not LAM then return end
+
+	local GPP = GamepadPlus
 
 	-- Settings panel
 	local panelData = {
-    	type = "panel",
-    	name = GPP.title,
-    	displayName = GPP.title,
-    	author = GPP.author,
-        version = GPP.version,
-        registerForRefresh = true,
-        registerForDefaults = true,
+		type = "panel",
+		name = GPP.title,
+		displayName = GPP.title,
+		author = GPP.author,
+		version = GPP.version,
+		registerForRefresh = true,
+		registerForDefaults = true,
 	}
 
-	LAM:RegisterAddonPanel(GPP.title, panelData)
+	LAM:RegisterAddonPanel(GPP.name, panelData)
 
 	local optionsTable = {}
 
@@ -30,19 +32,21 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-            type = "checkbox",
-            name = "Account Wide",
-            tooltip = "Use the same settings for all characters on the account.",
-            getFunc = function()
-                return GPP.savedVars.accountwide
-            end,
-            setFunc = function(value)
+			type = "checkbox",
+			name = "Account Wide",
+			tooltip = "Use the same settings for all characters on the account.",
+			getFunc = function()
+				return GPP.characterSavedVars.accountwide
+			end,
+			setFunc = function(value)
 				GPP.accountSavedVars.accountwide = value
-                GPP.characterSavedVars.accountwide = value
-            end,
-            width = "full",
-            requiresReload = true,
-        }
+				GPP.characterSavedVars.accountwide = value
+				GPP.savedVars = value and GPP.accountSavedVars or GPP.characterSavedVars
+			end,
+			default = GPP.defaults.accountwide,
+			width = "full",
+			requiresReload = true,
+		}
 	)
 
 	-- Divider
@@ -57,29 +61,29 @@ function GamepadPlus.LoadSettings()
 	-- Checkbox for Inventory Tooltip
 	table.insert(
 		optionsTable,
-        {
-            type = "checkbox",
-            name = "Equipped Inventory Tooltip",
-            tooltip = "Show equipped inventory tooltip info",
-            getFunc = function() return GPP.savedVars.invtooltip end,
-            setFunc = function(value) GPP.savedVars.invtooltip = value end,
-            width = "full",
-            default = GPP.defaults.invtooltip,
-        }
+		{
+			type = "checkbox",
+			name = "Equipped Inventory Tooltip",
+			tooltip = "Show equipped inventory tooltip info",
+			getFunc = function() return GPP.savedVars.invtooltip end,
+			setFunc = function(value) GPP.savedVars.invtooltip = value end,
+			width = "full",
+			default = GPP.defaults.invtooltip,
+		}
 	)
 
 	-- Checkbox Recipes
 	table.insert(
 		optionsTable,
-        {
-            type = "checkbox",
-            name = "Recipes",
-            tooltip = "Show recipe pricing info",
-            getFunc = function() return GPP.savedVars.recipes end,
-            setFunc = function(value) GPP.savedVars.recipes = value end,
-            width = "full",
-            default = GPP.defaults.recipes,
-        }
+		{
+			type = "checkbox",
+			name = "Recipes",
+			tooltip = "Show recipe pricing info",
+			getFunc = function() return GPP.savedVars.recipes end,
+			setFunc = function(value) GPP.savedVars.recipes = value end,
+			width = "full",
+			default = GPP.defaults.recipes,
+		}
 	)
 
 	-- Divider
@@ -95,72 +99,85 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-            type = "checkbox",
-            name = "Arkadius' Trade Tools",
-            tooltip = "Show pricing info from Arkadius' Trade Tools",
-            getFunc = function() return GPP.savedVars.att end,
-            setFunc = function(value) GPP.savedVars.att = value end,
-            width = "full",
-            default = GPP.defaults.att,
-        }
+			type = "checkbox",
+			name = "Arkadius' Trade Tools",
+			tooltip = "Show pricing info from Arkadius' Trade Tools",
+			getFunc = function() return GPP.savedVars.att end,
+			setFunc = function(value) GPP.savedVars.att = value end,
+			width = "full",
+			default = GPP.defaults.att,
+		}
 	)
 
 	-- Checkbox for ESO Trading Hub Listing Prices
 	table.insert(
 		optionsTable,
-        {
-            type = "checkbox",
-            name = "ESO Trading Hub (Listings)",
-            tooltip = "Show listing prices from ESO Trading Hub",
-            getFunc = function() return GPP.savedVars.ethl end,
-            setFunc = function(value) GPP.savedVars.ethl = value end,
-            width = "full",
-            default = GPP.defaults.ethl,
-        }
+		{
+			type = "checkbox",
+			name = "ESO Trading Hub (Listings)",
+			tooltip = "Show listing prices from ESO Trading Hub",
+			getFunc = function() return GPP.savedVars.ethl end,
+			setFunc = function(value) GPP.savedVars.ethl = value end,
+			width = "full",
+			default = GPP.defaults.ethl,
+		}
 	)
 
 	-- Checkbox for ESO Trading Hub Sales Prices
 	table.insert(
 		optionsTable,
-        {
-            type = "checkbox",
-            name = "ESO Trading Hub (Sales)",
-            tooltip = "Show sales prices from ESO Trading Hub",
-            getFunc = function() return GPP.savedVars.eths end,
-            setFunc = function(value) GPP.savedVars.eths = value end,
-            width = "full",
-            default = GPP.defaults.eths,
-        }
+		{
+			type = "checkbox",
+			name = "ESO Trading Hub (Sales)",
+			tooltip = "Show sales prices from ESO Trading Hub",
+			getFunc = function() return GPP.savedVars.eths end,
+			setFunc = function(value) GPP.savedVars.eths = value end,
+			width = "full",
+			default = GPP.defaults.eths,
+		}
 	)
 
 	-- Checkbox for Master Merchant
 	table.insert(
 		optionsTable,
-        {
-            type = "checkbox",
-            name = "Master Merchant",
-            tooltip = "Show pricing info from Master Merchant",
-            getFunc = function() return GPP.savedVars.mm end,
-            setFunc = function(value) GPP.savedVars.mm = value end,
-            width = "full",
-            default = GPP.defaults.mm,
-        }
+		{
+			type = "checkbox",
+			name = "Master Merchant",
+			tooltip = "Show pricing info from Master Merchant",
+			getFunc = function() return GPP.savedVars.mm end,
+			setFunc = function(value) GPP.savedVars.mm = value end,
+			width = "full",
+			default = GPP.defaults.mm,
+		}
 	)
 
-	-- Checkbox for Tamriel Trade Centre
+	-- Checkbox for Tamriel Trade Centre Listings
 	table.insert(
 		optionsTable,
-        {
-            type = "checkbox",
-            name = "Tamriel Trade Centre",
-            tooltip = "Show pricing info from Tamriel Trade Centre",
-            getFunc = function() return GPP.savedVars.ttc end,
-            setFunc = function(value) GPP.savedVars.ttc = value end,
-            width = "full",
-            default = GPP.defaults.ttc,
-        }
+		{
+			type = "checkbox",
+			name = "Tamriel Trade Centre (Listings)",
+			tooltip = "Show current listing prices from Tamriel Trade Centre",
+			getFunc = function() return GPP.savedVars.ttcl end,
+			setFunc = function(value) GPP.savedVars.ttcl = value end,
+			width = "full",
+			default = GPP.defaults.ttcl,
+		}
 	)
 
-	LAM:RegisterOptionControls(GPP.title, optionsTable)
+	-- Checkbox for Tamriel Trade Centre Sales
+	table.insert(
+		optionsTable,
+		{
+			type = "checkbox",
+			name = "Tamriel Trade Centre (Sales)",
+			tooltip = "Show actual sales history from Tamriel Trade Centre",
+			getFunc = function() return GPP.savedVars.ttcs end,
+			setFunc = function(value) GPP.savedVars.ttcs = value end,
+			width = "full",
+			default = GPP.defaults.ttcs,
+		}
+	)
 
+	LAM:RegisterOptionControls(GPP.name, optionsTable)
 end

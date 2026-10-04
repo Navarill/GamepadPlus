@@ -15,6 +15,7 @@ GamepadPlus = {
 }
 
 local GPP = GamepadPlus
+local isInitialized = false
 
 -- Default settings
 GPP.defaults = {
@@ -25,20 +26,111 @@ GPP.defaults = {
 	ethl = false,
 	eths = false,
 	mm = false,
-	ttc = false,
+	ttcl = false, -- Tamriel Trade Centre Listings
+	ttcs = false, -- Tamriel Trade Centre Sales
 }
 
-local function FormatNumber(num, type)
-	if type == "currency" and num < 100 then
-		num = ZO_CommaDelimitDecimalNumber(zo_roundToNearest(num, 0.01))
+-- ESO-Hub Gamepad Suppression
+local esoHubOriginalListings = nil
+local esoHubOriginalSales = nil
+
+local function SyncEsoHubForGamepadMode()
+    if not (LibEsoHubPrices and LibEsoHubPrices.internal and LibEsoHubPrices.internal.sv) then
+        return
+    end
+
+    local sv = LibEsoHubPrices.internal.sv
+
+    if IsInGamepadPreferredMode() then
+        -- Cache user preferences from keyboard mode
+        if esoHubOriginalListings == nil then
+            esoHubOriginalListings = sv.showListingsTooltip
+        end
+        if esoHubOriginalSales == nil then
+            esoHubOriginalSales = sv.showSalesTooltip
+        end
+
+        -- Suppress ESO-Hub's native renderer while in Gamepad mode
+        sv.showListingsTooltip = false
+        sv.showSalesTooltip = false
+    else
+        -- Restore original preferences when returning to Keyboard/Mouse
+        if esoHubOriginalListings ~= nil then
+            sv.showListingsTooltip = esoHubOriginalListings
+            esoHubOriginalListings = nil
+        end
+        if esoHubOriginalSales ~= nil then
+            sv.showSalesTooltip = esoHubOriginalSales
+            esoHubOriginalSales = nil
+        end
+    end
+end
+
+local function FormatNumber(num, formatType)
+	if not num then return "0" end
+
+	if formatType == "currency" and num < 100 then
 		return string.format("%.2f", num)
 	else
 		return ZO_CommaDelimitNumber(zo_floor(num))
 	end
 end
 
+local function AppendTtcPriceLines(tooltip, priceInfo, prefix, symbolGold, showListings, showSales)
+	if not priceInfo then return end
+
+	-- 1. Listings & Suggested Data
+	if showListings then
+		-- Suggested Price
+		if priceInfo.SuggestedPrice ~= nil and priceInfo.SuggestedPrice > 0 then
+			local minSuggest = FormatNumber(priceInfo.SuggestedPrice, "currency")
+			local maxSuggest = FormatNumber(priceInfo.SuggestedPrice * 1.25, "currency")
+			tooltip:AddLine(zo_strformat("|cf23d8e<<1>>Suggested: <<2>><<3>> - <<4>><<5>>|r", prefix, minSuggest, symbolGold, maxSuggest, symbolGold))
+		end
+
+		-- Aggregate Listings (Avg + range)
+		if priceInfo.Avg ~= nil and priceInfo.Avg > 0 then
+			local avg = FormatNumber(priceInfo.Avg, "currency")
+			local minPrice = FormatNumber(priceInfo.Min or 0, "currency")
+			local maxPrice = FormatNumber(priceInfo.Max or 0, "currency")
+			local countStr = ""
+
+			if priceInfo.EntryCount ~= nil and priceInfo.EntryCount > 0 then
+				countStr = zo_strformat(" (<<1>> listings)", FormatNumber(priceInfo.EntryCount))
+			end
+
+			tooltip:AddLine(zo_strformat("|cf23d8e<<1>>Listings Avg: <<2>><<3>> (<<4>> - <<5>>)<<6>>|r", prefix, avg, symbolGold, minPrice, maxPrice, countStr))
+		end
+	end
+
+	-- 2. Actual Sales Data (Compact line)
+	if showSales then
+		local salesAvg = priceInfo.SalesAvg or (priceInfo.Sales and priceInfo.Sales.Avg)
+		local salesCount = priceInfo.SalesCount or (priceInfo.Sales and (priceInfo.Sales.Count or priceInfo.Sales.EntryCount))
+		local salesMin = priceInfo.SalesMin or (priceInfo.Sales and priceInfo.Sales.Min)
+		local salesMax = priceInfo.SalesMax or (priceInfo.Sales and priceInfo.Sales.Max)
+
+		if salesAvg ~= nil and salesAvg > 0 then
+			local sAvgStr = FormatNumber(salesAvg, "currency")
+			local sDetails = ""
+
+			if salesMin and salesMax and salesCount then
+				sDetails = zo_strformat(" (<<1>> - <<2>>, <<3>> sold)", FormatNumber(salesMin, "currency"), FormatNumber(salesMax, "currency"), FormatNumber(salesCount))
+			elseif salesCount then
+				sDetails = zo_strformat(" (<<1>> sold)", FormatNumber(salesCount))
+			end
+
+			tooltip:AddLine(zo_strformat("|cf23d8e<<1>>Sales Avg: <<2>><<3>><<4>>|r", prefix, sAvgStr, symbolGold, sDetails))
+		end
+	end
+end
+
 function AddInventoryPreInfo(tooltip, bagId, slotIndex)
-	local itemLink = GetItemLink(bagId, slotIndex)
+    if not GPP or not GPP.savedVars then return end
+
+    local itemLink = GetItemLink(bagId, slotIndex)
+    if not itemLink or itemLink == "" then return end
+	
 	local itemType, specializedItemType = GetItemLinkItemType(itemLink)
 	local symbolGold = "|t16:16:EsoUI/Art/currency/currency_gold.dds|t"
 
@@ -164,58 +256,28 @@ function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 	end
 
 	-- Tamriel Trade Centre
-	-- TODO: Cleanup TTC code and add TTC sales data
-	if GPP.savedVars.ttc and TamrielTradeCentre ~= nil then
+	local showTtcl = GPP.savedVars.ttcl
+	local showTtcs = GPP.savedVars.ttcs
+
+	if (showTtcl or showTtcs) and TamrielTradeCentre and TamrielTradeCentrePrice and TamrielTradeCentre_ItemInfo then
+		-- Base Item
 		local itemInfo = TamrielTradeCentre_ItemInfo:New(itemLink)
-		local priceInfo = TamrielTradeCentrePrice:GetPriceInfo(itemInfo)
-
-		if (priceInfo == nil) then
-			tooltip:AddLine(zo_strformat("|cf23d8eTTC <<1>>|r", GetString(TTC_PRICE_NOLISTINGDATA)))
-		else
-			if (priceInfo.SuggestedPrice ~= nil) then
-				tooltip:AddLine(zo_strformat("|cf23d8eTTC <<1>>|r", string.format(GetString(TTC_PRICE_SUGGESTEDXTOY),
-						TamrielTradeCentre:FormatNumber(priceInfo.SuggestedPrice, 0), TamrielTradeCentre:FormatNumber(priceInfo.SuggestedPrice * 1.25, 0))))
-			end
-
-			if (true) then
-				tooltip:AddLine(zo_strformat("|cf23d8e<<1>>|r", string.format(GetString(TTC_PRICE_AGGREGATEPRICESXYZ), TamrielTradeCentre:FormatNumber(priceInfo.Avg),
-						TamrielTradeCentre:FormatNumber(priceInfo.Min), TamrielTradeCentre:FormatNumber(priceInfo.Max))))
-			end
-
-			if (true) then
-				if (priceInfo.EntryCount ~= priceInfo.AmountCount) then
-					tooltip:AddLine(zo_strformat("|cf23d8e<<1>>|r", string.format(GetString(TTC_PRICE_XLISTINGSYITEMS), TamrielTradeCentre:FormatNumber(priceInfo.EntryCount), TamrielTradeCentre:FormatNumber(priceInfo.AmountCount))))
-					tooltip:AddLine()
-				else
-					tooltip:AddLine(zo_strformat("|cf23d8e<<1>>|r", string.format(GetString(TTC_PRICE_XLISTINGS), TamrielTradeCentre:FormatNumber(priceInfo.EntryCount))))
-				end
+		if itemInfo then
+			local priceInfo = TamrielTradeCentrePrice:GetPriceInfo(itemInfo)
+			if priceInfo then
+				AppendTtcPriceLines(tooltip, priceInfo, "TTC ", symbolGold, showTtcl, showTtcs)
 			end
 		end
 
+		-- Recipe Result Product
 		if GPP.savedVars.recipes and itemType == ITEMTYPE_RECIPE then
-
 			local resultItemLink = GetItemLinkRecipeResultItemLink(itemLink)
-			local priceInfo = TamrielTradeCentrePrice:GetPriceInfo(resultItemLink)
-
-			if (priceInfo == nil) then
-				tooltip:AddLine(zo_strformat("|cf23d8eProduct <<1>>|r", GetString(TTC_PRICE_NOLISTINGDATA)))
-			else
-				if (priceInfo.SuggestedPrice ~= nil) then
-					tooltip:AddLine(zo_strformat("|cf23d8eProduct <<1>>|r", string.format(GetString(TTC_PRICE_SUGGESTEDXTOY),
-							TamrielTradeCentre:FormatNumber(priceInfo.SuggestedPrice, 0), TamrielTradeCentre:FormatNumber(priceInfo.SuggestedPrice * 1.25, 0))))
-				end
-
-				if (true) then
-					tooltip:AddLine(zo_strformat("|cf23d8eProduct <<1>>|r", string.format(GetString(TTC_PRICE_AGGREGATEPRICESXYZ), TamrielTradeCentre:FormatNumber(priceInfo.Avg),
-							TamrielTradeCentre:FormatNumber(priceInfo.Min), TamrielTradeCentre:FormatNumber(priceInfo.Max))))
-				end
-
-				if (true) then
-					if (priceInfo.EntryCount ~= priceInfo.AmountCount) then
-						tooltip:AddLine(zo_strformat("|cf23d8eProduct <<1>>|r", string.format(GetString(TTC_PRICE_XLISTINGSYITEMS), TamrielTradeCentre:FormatNumber(priceInfo.EntryCount), TamrielTradeCentre:FormatNumber(priceInfo.AmountCount))))
-						tooltip:AddLine()
-					else
-						tooltip:AddLine(zo_strformat("|cf23d8eProduct <<1>>|r", string.format(GetString(TTC_PRICE_XLISTINGS), TamrielTradeCentre:FormatNumber(priceInfo.EntryCount))))
+			if resultItemLink and resultItemLink ~= "" then
+				local resultItemInfo = TamrielTradeCentre_ItemInfo:New(resultItemLink)
+				if resultItemInfo then
+					local productPriceInfo = TamrielTradeCentrePrice:GetPriceInfo(resultItemInfo)
+					if productPriceInfo then
+						AppendTtcPriceLines(tooltip, productPriceInfo, "TTC Product ", symbolGold, showTtcl, showTtcs)
 					end
 				end
 			end
@@ -223,69 +285,79 @@ function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 	end
 end
 
-function InventoryHook(tooltip, method)
-	local origMethod = tooltip[method]
-	tooltip[method] = function(control, bagId, slotIndex, ...)
-		AddInventoryPreInfo(control, bagId, slotIndex, ...)
-		origMethod(control, bagId, slotIndex, ...)
-	end
+-- Hook LayoutBagItem so pricing lines are added at the TOP of the card
+function InventoryHook(tooltipControl, method)
+    local origMethod = tooltipControl[method]
+    tooltipControl[method] = function(control, bagId, slotIndex, ...)
+        -- 1. Add your pricing at the top
+        AddInventoryPreInfo(control, bagId, slotIndex)
+
+        -- 2. Let ESO and external post-hooks run
+        origMethod(control, bagId, slotIndex, ...)
+
+        -- 3. If ESO-Hub injected its custom EHP_Tooltip control, hide it immediately
+        local ehpControl = _G["EHP_Tooltip"]
+        if ehpControl and not ehpControl:IsHidden() then
+            ehpControl:SetHidden(true)
+        end
+    end
 end
 
-function InventoryMenuHook(tooltip, method)
-	local origMethod = tooltip[method]
-	tooltip[method] = function(selectedData, ...)
-		origMethod(selectedData, ...)
-		if GPP.savedVars.invtooltip and tooltip.selectedEquipSlot then
-			GAMEPAD_TOOLTIPS:LayoutBagItem(GAMEPAD_LEFT_TOOLTIP, BAG_WORN, tooltip.selectedEquipSlot)
-		end
-	end
-end
+-- Recursion guard to prevent the freeze when displaying equipped items
+local isUpdatingEquipTooltip = false
 
-function InventoryCompanionMenuHook(tooltip, method)
-	local origMethod = tooltip[method]
-	tooltip[method] = function(selectedData, ...)
-		origMethod(selectedData, ...)
-		if GPP.savedVars.invtooltip and tooltip.selectedEquipSlot then
-			GAMEPAD_TOOLTIPS:LayoutBagItem(GAMEPAD_LEFT_TOOLTIP, BAG_COMPANION_WORN, tooltip.selectedEquipSlot)
-		end
-	end
+local function HookCategoryEquipPreview(inventoryObj)
+    ZO_PostHook(inventoryObj, "UpdateCategoryLeftTooltip", function(self)
+        if isUpdatingEquipTooltip then return end
+        if not (GPP.savedVars and GPP.savedVars.invtooltip) then return end
+
+        if self.selectedEquipSlot then
+            isUpdatingEquipTooltip = true
+            local bag = (self == COMPANION_EQUIPMENT_GAMEPAD) and BAG_COMPANION_WORN or BAG_WORN
+            GAMEPAD_TOOLTIPS:LayoutBagItem(GAMEPAD_LEFT_TOOLTIP, bag, self.selectedEquipSlot)
+            isUpdatingEquipTooltip = false
+        end
+    end)
 end
 
 function LoadModules()
-	if(not _initialized) then
-	InventoryHook(GAMEPAD_TOOLTIPS:GetTooltip(GAMEPAD_LEFT_TOOLTIP), "LayoutBagItem")
-	InventoryHook(GAMEPAD_TOOLTIPS:GetTooltip(GAMEPAD_RIGHT_TOOLTIP), "LayoutBagItem")
-	InventoryHook(GAMEPAD_TOOLTIPS:GetTooltip(GAMEPAD_MOVABLE_TOOLTIP), "LayoutBagItem")
-	InventoryMenuHook(GAMEPAD_INVENTORY, "UpdateCategoryLeftTooltip")
-	InventoryCompanionMenuHook(COMPANION_EQUIPMENT_GAMEPAD, "UpdateCategoryLeftTooltip")
+    if isInitialized then return end
 
-	_initialized = true
-	end
+    -- Hook tooltip controls (left, right comparison, and movable tooltips)
+    InventoryHook(GAMEPAD_TOOLTIPS:GetTooltip(GAMEPAD_LEFT_TOOLTIP), "LayoutBagItem")
+    InventoryHook(GAMEPAD_TOOLTIPS:GetTooltip(GAMEPAD_RIGHT_TOOLTIP), "LayoutBagItem")
+    InventoryHook(GAMEPAD_TOOLTIPS:GetTooltip(GAMEPAD_MOVABLE_TOOLTIP), "LayoutBagItem")
+
+    -- Restore the second preview panel when scrolling equipped gear
+    HookCategoryEquipPreview(GAMEPAD_INVENTORY)
+    HookCategoryEquipPreview(COMPANION_EQUIPMENT_GAMEPAD)
+
+    isInitialized = true
 end
 
 function GPP.OnAddOnLoaded(eventCode, addOnName)
-	if (addOnName ~= GPP.name) then return end
-	EVENT_MANAGER:UnregisterForEvent(GPP.name, eventCode)
-	
-	-- Load saved variables
-	GPP.accountSavedVars = ZO_SavedVars:NewAccountWide("GamepadPlusSavedVars", 1, nil, GPP.defaults)
+    if addOnName ~= GPP.name then return end
+    EVENT_MANAGER:UnregisterForEvent(GPP.name, eventCode)
+
+    -- Saved Variables
+    GPP.accountSavedVars = ZO_SavedVars:NewAccountWide("GamepadPlusSavedVars", 1, nil, GPP.defaults)
     GPP.characterSavedVars = ZO_SavedVars:NewCharacterIdSettings("GamepadPlusSavedVars", 1, nil, GPP.defaults)
 
-    if GPP.characterSavedVars.accountwide then
+    if GPP.characterSavedVars and GPP.characterSavedVars.accountwide then
         GPP.savedVars = GPP.accountSavedVars
     else
-        GPP.savedVars = GPP.characterSavedVars
+        GPP.savedVars = GPP.characterSavedVars or GPP.accountSavedVars or GPP.defaults
     end
 
-	-- Settings menu (Settings.lua)
-	GPP:LoadSettings()
+    -- Settings menu
+    GPP:LoadSettings()
 
-	if(IsInGamepadPreferredMode()) then
-		LoadModules()
-	else
-		_initialized = false
-	end
+    -- Hook tooltips ONLY after savedVars are guaranteed ready
+    LoadModules()
+
+    -- Synchronize ESO-Hub's tooltip display with current UI mode
+    zo_callLater(SyncEsoHubForGamepadMode, 100)
 end
 
 EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_ADD_ON_LOADED, GPP.OnAddOnLoaded)
-EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_GAMEPAD_PREFERRED_MODE_CHANGED, function(code, inGamepad) LoadModules() end)
+EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_GAMEPAD_PREFERRED_MODE_CHANGED, function() SyncEsoHubForGamepadMode() end)
