@@ -7,14 +7,14 @@
 		https://github.com/rockingdice/GamePadBuddy
 ]]
 
-GamepadPlus = {
-	name	= "GamepadPlus",
-	title	= "Gamepad Plus",
-	author	= "Navarill",
-	version	= "4.0.0",
-}
-
+GamepadPlus = GamepadPlus or {}
 local GPP = GamepadPlus
+
+GPP.name	= "GamepadPlus"
+GPP.title	= "Gamepad Plus"
+GPP.author	= "Navarill"
+GPP.version	= "4.0.0"
+
 local isInitialized = false
 
 -- Default settings
@@ -125,7 +125,7 @@ local function AppendTtcPriceLines(tooltip, priceInfo, prefix, symbolGold, showL
 	end
 end
 
-function AddInventoryPreInfo(tooltip, bagId, slotIndex)
+local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
     if not GPP or not GPP.savedVars then return end
 
     local itemLink = GetItemLink(bagId, slotIndex)
@@ -286,7 +286,7 @@ function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 end
 
 -- Hook LayoutBagItem so pricing lines are added at the TOP of the card
-function InventoryHook(tooltipControl, method)
+local function InventoryHook(tooltipControl, method)
     local origMethod = tooltipControl[method]
     tooltipControl[method] = function(control, bagId, slotIndex, ...)
         -- 1. Add your pricing at the top
@@ -320,7 +320,7 @@ local function HookCategoryEquipPreview(inventoryObj)
     end)
 end
 
-function LoadModules()
+local function LoadModules()
     if isInitialized then return end
 
     -- Hook tooltip controls (left, right comparison, and movable tooltips)
@@ -350,7 +350,7 @@ function GPP.OnAddOnLoaded(eventCode, addOnName)
     end
 
     -- Settings menu
-    GPP:LoadSettings()
+    GPP.LoadSettings()
 
     -- Hook tooltips ONLY after savedVars are guaranteed ready
     LoadModules()

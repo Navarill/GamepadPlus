@@ -7,11 +7,12 @@
 		https://github.com/rockingdice/GamePadBuddy
 ]]
 
+GamepadPlus = GamepadPlus or {}
+local GPP = GamepadPlus
+
 function GamepadPlus.LoadSettings()
 	local LAM = LibAddonMenu2
 	if not LAM then return end
-
-	local GPP = GamepadPlus
 
 	-- Settings panel
 	local panelData = {
