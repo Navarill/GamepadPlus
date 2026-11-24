@@ -4,7 +4,7 @@
 ## Version: 4.0.0
 ## AddOnVersion: 40000
 ## APIVersion: 101051 101052
-## PCDependsOn: LibAddonMenu-2.0>=43
+## DependsOn: LibHarvensAddonSettings
 ## OptionalDependsOn: ArkadiusTradeTools LibEsoHubPrices LibGuildStore MasterMerchant TamrielTradeCentre
 ## SavedVariables: GamepadPlusSavedVars
 

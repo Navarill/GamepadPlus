@@ -11,21 +11,41 @@ GamepadPlus = GamepadPlus or {}
 local GPP = GamepadPlus
 
 function GamepadPlus.LoadSettings()
-	local LAM = LibAddonMenu2
-	if not LAM then return end
+	if not LibHarvensAddonSettings then return end
 
-	-- Settings panel
-	local panelData = {
-		type = "panel",
-		name = GPP.title,
-		displayName = GPP.title,
-		author = GPP.author,
-		version = GPP.version,
-		registerForRefresh = true,
-		registerForDefaults = true,
-	}
+	local settings
+	settings = LibHarvensAddonSettings:AddAddon(GPP.title, {
+		allowDefaults = true,
+		allowRefresh = true,
+		defaultsFunction = function()
+			if GPP.accountSavedVars then
+				GPP.accountSavedVars.accountwide = GPP.defaults.accountwide
+			end
+			if GPP.characterSavedVars then
+				GPP.characterSavedVars.accountwide = GPP.defaults.accountwide
+			end
 
-	LAM:RegisterAddonPanel(GPP.name, panelData)
+			if GPP.defaults.accountwide then
+				GPP.savedVars = GPP.accountSavedVars or GPP.characterSavedVars or GPP.defaults
+			else
+				GPP.savedVars = GPP.characterSavedVars or GPP.accountSavedVars or GPP.defaults
+			end
+
+			if GPP.savedVars and GPP.savedVars ~= GPP.defaults then
+				for key, value in pairs(GPP.defaults) do
+					GPP.savedVars[key] = value
+				end
+			end
+
+			if GPP.SyncEsoHubForGamepadMode then
+				GPP.SyncEsoHubForGamepadMode()
+			end
+		end,
+	})
+	if not settings then return end
+
+	settings.author = GPP.author
+	settings.version = GPP.version
 
 	local optionsTable = {}
 
@@ -33,10 +53,10 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "Account Wide",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "Account Wide",
 			tooltip = "Use the same settings for all characters on the account.",
-			getFunc = function()
+			getFunction = function()
 				if GPP.characterSavedVars then
 					return GPP.characterSavedVars.accountwide
 				end
@@ -45,7 +65,7 @@ function GamepadPlus.LoadSettings()
 				end
 				return GPP.defaults.accountwide
 			end,
-			setFunc = function(value)
+			setFunction = function(value)
 				if GPP.accountSavedVars then
 					GPP.accountSavedVars.accountwide = value
 				end
@@ -60,19 +80,21 @@ function GamepadPlus.LoadSettings()
 				if GPP.SyncEsoHubForGamepadMode then
 					GPP.SyncEsoHubForGamepadMode()
 				end
+				if settings.selected then
+					settings:UpdateControls()
+				end
 			end,
 			default = GPP.defaults.accountwide,
-			width = "full",
-			requiresReload = true,
 		}
 	)
 
-	-- Divider
+	-- Section: Tooltip Options
 	table.insert(
 		optionsTable,
 		{
-			type = "divider",
-			width = "full",
+			type = LibHarvensAddonSettings.ST_SECTION,
+			label = "Tooltip Options",
+			subMenu = false,
 		}
 	)
 
@@ -80,12 +102,20 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "Equipped Inventory Tooltip",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "Equipped Inventory Tooltip",
 			tooltip = "Show equipped inventory tooltip info",
-			getFunc = function() return GPP.savedVars.invtooltip end,
-			setFunc = function(value) GPP.savedVars.invtooltip = value end,
-			width = "full",
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.invtooltip
+				end
+				return GPP.defaults.invtooltip
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.invtooltip = value
+				end
+			end,
 			default = GPP.defaults.invtooltip,
 		}
 	)
@@ -94,22 +124,31 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "Recipes",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "Recipes",
 			tooltip = "Show recipe pricing info",
-			getFunc = function() return GPP.savedVars.recipes end,
-			setFunc = function(value) GPP.savedVars.recipes = value end,
-			width = "full",
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.recipes
+				end
+				return GPP.defaults.recipes
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.recipes = value
+				end
+			end,
 			default = GPP.defaults.recipes,
 		}
 	)
 
-	-- Divider
+	-- Section: Pricing Sources
 	table.insert(
 		optionsTable,
 		{
-			type = "divider",
-			width = "full",
+			type = LibHarvensAddonSettings.ST_SECTION,
+			label = "Pricing Sources",
+			subMenu = false,
 		}
 	)
 
@@ -117,12 +156,20 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "Arkadius' Trade Tools",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "Arkadius' Trade Tools",
 			tooltip = "Show pricing info from Arkadius' Trade Tools",
-			getFunc = function() return GPP.savedVars.att end,
-			setFunc = function(value) GPP.savedVars.att = value end,
-			width = "full",
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.att
+				end
+				return GPP.defaults.att
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.att = value
+				end
+			end,
 			default = GPP.defaults.att,
 		}
 	)
@@ -131,17 +178,23 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "ESO Trading Hub (Listings)",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "ESO Trading Hub (Listings)",
 			tooltip = "Show listing prices from ESO Trading Hub",
-			getFunc = function() return GPP.savedVars.ethl end,
-			setFunc = function(value)
-				GPP.savedVars.ethl = value
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.ethl
+				end
+				return GPP.defaults.ethl
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.ethl = value
+				end
 				if GPP.SyncEsoHubForGamepadMode then
 					GPP.SyncEsoHubForGamepadMode()
 				end
 			end,
-			width = "full",
 			default = GPP.defaults.ethl,
 		}
 	)
@@ -150,17 +203,23 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "ESO Trading Hub (Sales)",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "ESO Trading Hub (Sales)",
 			tooltip = "Show sales prices from ESO Trading Hub",
-			getFunc = function() return GPP.savedVars.eths end,
-			setFunc = function(value)
-				GPP.savedVars.eths = value
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.eths
+				end
+				return GPP.defaults.eths
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.eths = value
+				end
 				if GPP.SyncEsoHubForGamepadMode then
 					GPP.SyncEsoHubForGamepadMode()
 				end
 			end,
-			width = "full",
 			default = GPP.defaults.eths,
 		}
 	)
@@ -169,12 +228,20 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "Master Merchant",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "Master Merchant",
 			tooltip = "Show pricing info from Master Merchant",
-			getFunc = function() return GPP.savedVars.mm end,
-			setFunc = function(value) GPP.savedVars.mm = value end,
-			width = "full",
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.mm
+				end
+				return GPP.defaults.mm
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.mm = value
+				end
+			end,
 			default = GPP.defaults.mm,
 		}
 	)
@@ -183,12 +250,20 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "Tamriel Trade Centre (Listings)",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "Tamriel Trade Centre (Listings)",
 			tooltip = "Show current listing prices from Tamriel Trade Centre",
-			getFunc = function() return GPP.savedVars.ttcl end,
-			setFunc = function(value) GPP.savedVars.ttcl = value end,
-			width = "full",
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.ttcl
+				end
+				return GPP.defaults.ttcl
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.ttcl = value
+				end
+			end,
 			default = GPP.defaults.ttcl,
 		}
 	)
@@ -197,15 +272,23 @@ function GamepadPlus.LoadSettings()
 	table.insert(
 		optionsTable,
 		{
-			type = "checkbox",
-			name = "Tamriel Trade Centre (Sales)",
+			type = LibHarvensAddonSettings.ST_CHECKBOX,
+			label = "Tamriel Trade Centre (Sales)",
 			tooltip = "Show actual sales history from Tamriel Trade Centre",
-			getFunc = function() return GPP.savedVars.ttcs end,
-			setFunc = function(value) GPP.savedVars.ttcs = value end,
-			width = "full",
+			getFunction = function()
+				if GPP.savedVars then
+					return GPP.savedVars.ttcs
+				end
+				return GPP.defaults.ttcs
+			end,
+			setFunction = function(value)
+				if GPP.savedVars then
+					GPP.savedVars.ttcs = value
+				end
+			end,
 			default = GPP.defaults.ttcs,
 		}
 	)
 
-	LAM:RegisterOptionControls(GPP.name, optionsTable)
+	settings:AddSettings(optionsTable)
 end
