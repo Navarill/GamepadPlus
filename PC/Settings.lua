@@ -37,12 +37,29 @@ function GamepadPlus.LoadSettings()
 			name = "Account Wide",
 			tooltip = "Use the same settings for all characters on the account.",
 			getFunc = function()
-				return GPP.characterSavedVars.accountwide
+				if GPP.characterSavedVars then
+					return GPP.characterSavedVars.accountwide
+				end
+				if GPP.accountSavedVars then
+					return GPP.accountSavedVars.accountwide
+				end
+				return GPP.defaults.accountwide
 			end,
 			setFunc = function(value)
-				GPP.accountSavedVars.accountwide = value
-				GPP.characterSavedVars.accountwide = value
-				GPP.savedVars = value and GPP.accountSavedVars or GPP.characterSavedVars
+				if GPP.accountSavedVars then
+					GPP.accountSavedVars.accountwide = value
+				end
+				if GPP.characterSavedVars then
+					GPP.characterSavedVars.accountwide = value
+				end
+				if value then
+					GPP.savedVars = GPP.accountSavedVars or GPP.characterSavedVars or GPP.defaults
+				else
+					GPP.savedVars = GPP.characterSavedVars or GPP.accountSavedVars or GPP.defaults
+				end
+				if GPP.SyncEsoHubForGamepadMode then
+					GPP.SyncEsoHubForGamepadMode()
+				end
 			end,
 			default = GPP.defaults.accountwide,
 			width = "full",
@@ -118,7 +135,12 @@ function GamepadPlus.LoadSettings()
 			name = "ESO Trading Hub (Listings)",
 			tooltip = "Show listing prices from ESO Trading Hub",
 			getFunc = function() return GPP.savedVars.ethl end,
-			setFunc = function(value) GPP.savedVars.ethl = value end,
+			setFunc = function(value)
+				GPP.savedVars.ethl = value
+				if GPP.SyncEsoHubForGamepadMode then
+					GPP.SyncEsoHubForGamepadMode()
+				end
+			end,
 			width = "full",
 			default = GPP.defaults.ethl,
 		}
@@ -132,7 +154,12 @@ function GamepadPlus.LoadSettings()
 			name = "ESO Trading Hub (Sales)",
 			tooltip = "Show sales prices from ESO Trading Hub",
 			getFunc = function() return GPP.savedVars.eths end,
-			setFunc = function(value) GPP.savedVars.eths = value end,
+			setFunc = function(value)
+				GPP.savedVars.eths = value
+				if GPP.SyncEsoHubForGamepadMode then
+					GPP.SyncEsoHubForGamepadMode()
+				end
+			end,
 			width = "full",
 			default = GPP.defaults.eths,
 		}

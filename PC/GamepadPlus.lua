@@ -34,14 +34,44 @@ GPP.defaults = {
 local esoHubOriginalListings = nil
 local esoHubOriginalSales = nil
 
-local function SyncEsoHubForGamepadMode()
+local function ShouldSuppressEsoHub(isGamepadPreferred)
+    if isGamepadPreferred == nil then
+        isGamepadPreferred = IsInGamepadPreferredMode()
+    end
+
+    if not isGamepadPreferred then
+        return false
+    end
+
+    return GPP.savedVars ~= nil and (GPP.savedVars.ethl == true or GPP.savedVars.eths == true)
+end
+
+local function RestoreEsoHubSettings()
     if not (LibEsoHubPrices and LibEsoHubPrices.internal and LibEsoHubPrices.internal.sv) then
+        esoHubOriginalListings = nil
+        esoHubOriginalSales = nil
         return
     end
 
     local sv = LibEsoHubPrices.internal.sv
+    if esoHubOriginalListings ~= nil then
+        sv.showListingsTooltip = esoHubOriginalListings
+        esoHubOriginalListings = nil
+    end
+    if esoHubOriginalSales ~= nil then
+        sv.showSalesTooltip = esoHubOriginalSales
+        esoHubOriginalSales = nil
+    end
+end
 
-    if IsInGamepadPreferredMode() then
+local function SyncEsoHubForGamepadMode(isGamepadPreferred)
+    if not (LibEsoHubPrices and LibEsoHubPrices.internal and LibEsoHubPrices.internal.sv) then
+        return
+    end
+
+    if ShouldSuppressEsoHub(isGamepadPreferred) then
+        local sv = LibEsoHubPrices.internal.sv
+
         -- Cache user preferences from keyboard mode
         if esoHubOriginalListings == nil then
             esoHubOriginalListings = sv.showListingsTooltip
@@ -54,17 +84,12 @@ local function SyncEsoHubForGamepadMode()
         sv.showListingsTooltip = false
         sv.showSalesTooltip = false
     else
-        -- Restore original preferences when returning to Keyboard/Mouse
-        if esoHubOriginalListings ~= nil then
-            sv.showListingsTooltip = esoHubOriginalListings
-            esoHubOriginalListings = nil
-        end
-        if esoHubOriginalSales ~= nil then
-            sv.showSalesTooltip = esoHubOriginalSales
-            esoHubOriginalSales = nil
-        end
+        -- Restore original preferences when returning to Keyboard/Mouse or when ESO-Hub display is disabled
+        RestoreEsoHubSettings()
     end
 end
+
+GPP.SyncEsoHubForGamepadMode = SyncEsoHubForGamepadMode
 
 local function FormatNumber(num, formatType)
 	if not num then return "0" end
@@ -72,7 +97,18 @@ local function FormatNumber(num, formatType)
 	if formatType == "currency" and num < 100 then
 		return string.format("%.2f", num)
 	else
-		return ZO_CommaDelimitNumber(zo_floor(num))
+		return ZO_CommaDelimitNumber(math.floor(num))
+	end
+end
+
+local function FormatCount(num, zeroText, singularText, pluralText)
+	local count = math.floor(num or 0)
+	if count == 0 then
+		return zeroText
+	elseif count == 1 then
+		return "1 " .. singularText
+	else
+		return zo_strformat("<<1>> <<2>>", FormatNumber(count), pluralText)
 	end
 end
 
@@ -128,7 +164,7 @@ end
 local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
     if not GPP or not GPP.savedVars then return end
 
-    local itemLink = GetItemLink(bagId, slotIndex)
+    local itemLink = GetItemLink(bagId, slotIndex, LINK_STYLE_DEFAULT)
     if not itemLink or itemLink == "" then return end
 	
 	local itemType, specializedItemType = GetItemLinkItemType(itemLink)
@@ -144,7 +180,7 @@ local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 	end
 
 	-- Arkadius' Trade Tools
-	if GPP.savedVars.att and ArkadiusTradeTools then
+	if GPP.savedVars.att and ArkadiusTradeTools and ArkadiusTradeTools.Modules and ArkadiusTradeTools.Modules.Sales then
 		local avgPrice = ArkadiusTradeTools.Modules.Sales:GetAveragePricePerItem(itemLink, nil, nil)
 
 		if avgPrice ~= nil and avgPrice ~= 0 then
@@ -153,7 +189,7 @@ local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 	end
 
 	-- ESO Trading Hub
-	if (GPP.savedVars.ethl or GPP.savedVars.eths) and LibEsoHubPrices then
+	if (GPP.savedVars.ethl or GPP.savedVars.eths) and LibEsoHubPrices and LibEsoHubPrices.GetItemPriceData then
 		local priceData = LibEsoHubPrices.GetItemPriceData(itemLink)
 		
 			if priceData ~= nil then
@@ -176,7 +212,7 @@ local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 				tooltip:AddLine(zo_strformat("Average price: <<1>><<2>>", FormatNumber(averageListing, "currency"), symbolGold))
 
 				if listingPriceMax ~= nil and listingPriceMin ~= nil and numberOfListings ~= nil then
-					tooltip:AddLine(zo_strformat("<<1>><<2>> - <<3>><<4>> in <<5[no listings/1 listing/$d listings]>>", FormatNumber(listingPriceMin, "currency"), symbolGold, FormatNumber(listingPriceMax, "currency"), symbolGold, FormatNumber(numberOfListings)))
+					tooltip:AddLine(zo_strformat("<<1>><<2>> - <<3>><<4>> in <<5>>", FormatNumber(listingPriceMin, "currency"), symbolGold, FormatNumber(listingPriceMax, "currency"), symbolGold, FormatCount(numberOfListings, "no listings", "listing", "listings")))
 				end
 			end
 
@@ -198,14 +234,14 @@ local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 				tooltip:AddLine(zo_strformat("Average price: <<1>><<2>>", FormatNumber(averageSales, "currency"), symbolGold))
 
 				if salesPriceMin ~= nil and salesPriceMax ~= nil and numberOfSales ~= nil then
-					tooltip:AddLine(zo_strformat("<<1>><<2>> - <<3>><<4>> in <<5[no sales/1 sale/$d sales]>>", FormatNumber(salesPriceMin, "currency"), symbolGold, FormatNumber(salesPriceMax, "currency"), symbolGold, FormatNumber(numberOfSales)))
+					tooltip:AddLine(zo_strformat("<<1>><<2>> - <<3>><<4>> in <<5>>", FormatNumber(salesPriceMin, "currency"), symbolGold, FormatNumber(salesPriceMax, "currency"), symbolGold, FormatCount(numberOfSales, "no sales", "sale", "sales")))
 				end
 			end
 		end
 	end
 
 	-- Master Merchant
-	if GPP.savedVars.mm and (MasterMerchant and MasterMerchant.isInitialized ~= false) and (LibGuildStore and LibGuildStore.guildStoreReady ~=  false) then
+	if GPP.savedVars.mm and (MasterMerchant and MasterMerchant.isInitialized == true) and (LibGuildStore and LibGuildStore.guildStoreReady == true) then
 		local priceData = MasterMerchant:itemStats(itemLink, false)
 
 		if priceData ~= nil then
@@ -215,7 +251,7 @@ local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 			local numItems = priceData.numItems
 
 			if 	avgPrice ~= nil and numSales ~= nil and numDays ~= nil and numItems ~= nil then
-				tooltip:AddLine(zo_strformat("|c7171d1MM price (<<1[no sales/1 sale/$d sales]>>/<<2[no items/1 item/$d items]>>, <<3[no days/1 day/$d days]>>): <<4>><<5>> |r", FormatNumber(numSales), FormatNumber(numItems), FormatNumber(numDays), FormatNumber(avgPrice, "currency"), symbolGold))
+				tooltip:AddLine(zo_strformat("|c7171d1MM price (<<1>>/<<2>>, <<3>>): <<4>><<5>> |r", FormatCount(numSales, "no sales", "sale", "sales"), FormatCount(numItems, "no items", "item", "items"), FormatCount(numDays, "no days", "day", "days"), FormatNumber(avgPrice, "currency"), symbolGold))
 			end
 
 			-- Crafting Cost
@@ -238,17 +274,19 @@ local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 
 			-- Product Price
 			if GPP.savedVars.recipes and itemType == ITEMTYPE_RECIPE then
-				local resultItemLink = GetItemLinkRecipeResultItemLink(itemLink)
-				local productPriceData = MasterMerchant:itemStats(resultItemLink, false)
+				local resultItemLink = GetItemLinkRecipeResultItemLink(itemLink, LINK_STYLE_DEFAULT)
+				if resultItemLink and resultItemLink ~= "" then
+					local productPriceData = MasterMerchant:itemStats(resultItemLink, false)
 
-				if productPriceData ~= nil then
-					local productAvgPrice = productPriceData.avgPrice
-					local productNumSales = productPriceData.numSales
-					local productNumDays = productPriceData.numDays
-					local productNumItems = productPriceData.numItems
+					if productPriceData ~= nil then
+						local productAvgPrice = productPriceData.avgPrice
+						local productNumSales = productPriceData.numSales
+						local productNumDays = productPriceData.numDays
+						local productNumItems = productPriceData.numItems
 
-					if productAvgPrice ~= nil and productNumSales ~= nil and productNumDays ~= nil and productNumItems ~= nil then
-						tooltip:AddLine(zo_strformat("|c7171d1MM Product price (<<1[no sales/1 sale/$d sales]>>/<<2[no items/1 item/$d items]>>, <<3[no days/1 day/$d days]>>): <<4>><<5>> |r", FormatNumber(productNumSales), FormatNumber(productNumItems), FormatNumber(productNumDays), FormatNumber(productAvgPrice, "currency"), symbolGold))
+						if productAvgPrice ~= nil and productNumSales ~= nil and productNumDays ~= nil and productNumItems ~= nil then
+							tooltip:AddLine(zo_strformat("|c7171d1MM Product price (<<1>>/<<2>>, <<3>>): <<4>><<5>> |r", FormatCount(productNumSales, "no sales", "sale", "sales"), FormatCount(productNumItems, "no items", "item", "items"), FormatCount(productNumDays, "no days", "day", "days"), FormatNumber(productAvgPrice, "currency"), symbolGold))
+						end
 					end
 				end
 			end
@@ -271,7 +309,7 @@ local function AddInventoryPreInfo(tooltip, bagId, slotIndex)
 
 		-- Recipe Result Product
 		if GPP.savedVars.recipes and itemType == ITEMTYPE_RECIPE then
-			local resultItemLink = GetItemLinkRecipeResultItemLink(itemLink)
+			local resultItemLink = GetItemLinkRecipeResultItemLink(itemLink, LINK_STYLE_DEFAULT)
 			if resultItemLink and resultItemLink ~= "" then
 				local resultItemInfo = TamrielTradeCentre_ItemInfo:New(resultItemLink)
 				if resultItemInfo then
@@ -287,19 +325,25 @@ end
 
 -- Hook LayoutBagItem so pricing lines are added at the TOP of the card
 local function InventoryHook(tooltipControl, method)
+    if not (tooltipControl and tooltipControl[method]) then return end
+
     local origMethod = tooltipControl[method]
     tooltipControl[method] = function(control, bagId, slotIndex, ...)
         -- 1. Add your pricing at the top
         AddInventoryPreInfo(control, bagId, slotIndex)
 
         -- 2. Let ESO and external post-hooks run
-        origMethod(control, bagId, slotIndex, ...)
+        local ret = origMethod(control, bagId, slotIndex, ...)
 
-        -- 3. If ESO-Hub injected its custom EHP_Tooltip control, hide it immediately
-        local ehpControl = _G["EHP_Tooltip"]
-        if ehpControl and not ehpControl:IsHidden() then
-            ehpControl:SetHidden(true)
+        -- 3. If ESO-Hub injected its custom EHP_Tooltip control, hide it only when GPP handles ESO-Hub in Gamepad mode
+        if ShouldSuppressEsoHub() then
+            local ehpControl = _G["EHP_Tooltip"]
+            if ehpControl and not ehpControl:IsHidden() then
+                ehpControl:SetHidden(true)
+            end
         end
+
+        return ret
     end
 end
 
@@ -307,6 +351,8 @@ end
 local isUpdatingEquipTooltip = false
 
 local function HookCategoryEquipPreview(inventoryObj)
+    if not inventoryObj then return end
+
     ZO_PostHook(inventoryObj, "UpdateCategoryLeftTooltip", function(self)
         if isUpdatingEquipTooltip then return end
         if not (GPP.savedVars and GPP.savedVars.invtooltip) then return end
@@ -314,8 +360,11 @@ local function HookCategoryEquipPreview(inventoryObj)
         if self.selectedEquipSlot then
             isUpdatingEquipTooltip = true
             local bag = (self == COMPANION_EQUIPMENT_GAMEPAD) and BAG_COMPANION_WORN or BAG_WORN
-            GAMEPAD_TOOLTIPS:LayoutBagItem(GAMEPAD_LEFT_TOOLTIP, bag, self.selectedEquipSlot)
+            local ok, err = pcall(GAMEPAD_TOOLTIPS.LayoutBagItem, GAMEPAD_TOOLTIPS, GAMEPAD_LEFT_TOOLTIP, bag, self.selectedEquipSlot)
             isUpdatingEquipTooltip = false
+            if not ok then
+                error(err)
+            end
         end
     end)
 end
@@ -355,9 +404,19 @@ function GPP.OnAddOnLoaded(eventCode, addOnName)
     -- Hook tooltips ONLY after savedVars are guaranteed ready
     LoadModules()
 
+    -- Keep ESO-Hub tooltip suppression non-destructive across mode switches, zoning, reloads, and logouts
+    EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_GAMEPAD_PREFERRED_MODE_CHANGED, function(_, gamepadPreferred)
+        SyncEsoHubForGamepadMode(gamepadPreferred)
+    end)
+    EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_PLAYER_DEACTIVATED, function()
+        RestoreEsoHubSettings()
+    end)
+    EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_PLAYER_ACTIVATED, function()
+        SyncEsoHubForGamepadMode()
+    end)
+
     -- Synchronize ESO-Hub's tooltip display with current UI mode
     zo_callLater(SyncEsoHubForGamepadMode, 100)
 end
 
 EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_ADD_ON_LOADED, GPP.OnAddOnLoaded)
-EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_GAMEPAD_PREFERRED_MODE_CHANGED, function() SyncEsoHubForGamepadMode() end)
