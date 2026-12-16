@@ -57,9 +57,6 @@ function GamepadPlus.LoadSettings()
 				else
 					GPP.savedVars = GPP.characterSavedVars or GPP.accountSavedVars or GPP.defaults
 				end
-				if GPP.SyncEsoHubForGamepadMode then
-					GPP.SyncEsoHubForGamepadMode()
-				end
 			end,
 			default = GPP.defaults.accountwide,
 			width = "full",
@@ -135,12 +132,7 @@ function GamepadPlus.LoadSettings()
 			name = "ESO Trading Hub (Listings)",
 			tooltip = "Show listing prices from ESO Trading Hub",
 			getFunc = function() return GPP.savedVars.ethl end,
-			setFunc = function(value)
-				GPP.savedVars.ethl = value
-				if GPP.SyncEsoHubForGamepadMode then
-					GPP.SyncEsoHubForGamepadMode()
-				end
-			end,
+			setFunc = function(value) GPP.savedVars.ethl = value end,
 			width = "full",
 			default = GPP.defaults.ethl,
 		}
@@ -154,12 +146,7 @@ function GamepadPlus.LoadSettings()
 			name = "ESO Trading Hub (Sales)",
 			tooltip = "Show sales prices from ESO Trading Hub",
 			getFunc = function() return GPP.savedVars.eths end,
-			setFunc = function(value)
-				GPP.savedVars.eths = value
-				if GPP.SyncEsoHubForGamepadMode then
-					GPP.SyncEsoHubForGamepadMode()
-				end
-			end,
+			setFunc = function(value) GPP.savedVars.eths = value end,
 			width = "full",
 			default = GPP.defaults.eths,
 		}

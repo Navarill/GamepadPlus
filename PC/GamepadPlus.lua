@@ -31,65 +31,33 @@ GPP.defaults = {
 }
 
 -- ESO-Hub Gamepad Suppression
-local esoHubOriginalListings = nil
-local esoHubOriginalSales = nil
+local ehpHooked = false
 
-local function ShouldSuppressEsoHub(isGamepadPreferred)
-    if isGamepadPreferred == nil then
-        isGamepadPreferred = IsInGamepadPreferredMode()
-    end
-
-    if not isGamepadPreferred then
+local function ShouldSuppressEsoHub()
+    if not IsInGamepadPreferredMode() then
         return false
     end
 
     return GPP.savedVars ~= nil and (GPP.savedVars.ethl == true or GPP.savedVars.eths == true)
 end
 
-local function RestoreEsoHubSettings()
-    if not (LibEsoHubPrices and LibEsoHubPrices.internal and LibEsoHubPrices.internal.sv) then
-        esoHubOriginalListings = nil
-        esoHubOriginalSales = nil
-        return
-    end
+local function EnsureEsoHubTooltipHook()
+    if ehpHooked then return end
 
-    local sv = LibEsoHubPrices.internal.sv
-    if esoHubOriginalListings ~= nil then
-        sv.showListingsTooltip = esoHubOriginalListings
-        esoHubOriginalListings = nil
-    end
-    if esoHubOriginalSales ~= nil then
-        sv.showSalesTooltip = esoHubOriginalSales
-        esoHubOriginalSales = nil
+    local ehpTooltip = _G["EHP_Tooltip"]
+    if not ehpTooltip then return end
+
+    ehpHooked = true
+    ZO_PostHookHandler(ehpTooltip, "OnShow", function(self)
+        if ShouldSuppressEsoHub() then
+            self:SetHidden(true)
+        end
+    end)
+
+    if ShouldSuppressEsoHub() and not ehpTooltip:IsHidden() then
+        ehpTooltip:SetHidden(true)
     end
 end
-
-local function SyncEsoHubForGamepadMode(isGamepadPreferred)
-    if not (LibEsoHubPrices and LibEsoHubPrices.internal and LibEsoHubPrices.internal.sv) then
-        return
-    end
-
-    if ShouldSuppressEsoHub(isGamepadPreferred) then
-        local sv = LibEsoHubPrices.internal.sv
-
-        -- Cache user preferences from keyboard mode
-        if esoHubOriginalListings == nil then
-            esoHubOriginalListings = sv.showListingsTooltip
-        end
-        if esoHubOriginalSales == nil then
-            esoHubOriginalSales = sv.showSalesTooltip
-        end
-
-        -- Suppress ESO-Hub's native renderer while in Gamepad mode
-        sv.showListingsTooltip = false
-        sv.showSalesTooltip = false
-    else
-        -- Restore original preferences when returning to Keyboard/Mouse or when ESO-Hub display is disabled
-        RestoreEsoHubSettings()
-    end
-end
-
-GPP.SyncEsoHubForGamepadMode = SyncEsoHubForGamepadMode
 
 local function FormatNumber(num, formatType)
 	if not num then return "0" end
@@ -332,14 +300,39 @@ local function InventoryHook(tooltipControl, method)
         -- 1. Add your pricing at the top
         AddInventoryPreInfo(control, bagId, slotIndex)
 
-        -- 2. Let ESO and external post-hooks run
-        local ret = origMethod(control, bagId, slotIndex, ...)
+        -- 2. Let ESO and external post-hooks run, suppressing ESO-Hub synchronously if active
+        local suppressEsoHub = ShouldSuppressEsoHub()
+        local ehpSv = nil
+        local origListings, origSales
+        if suppressEsoHub and LibEsoHubPrices and LibEsoHubPrices.internal and LibEsoHubPrices.internal.sv then
+            ehpSv = LibEsoHubPrices.internal.sv
+            origListings = ehpSv.showListingsTooltip
+            origSales = ehpSv.showSalesTooltip
+            ehpSv.showListingsTooltip = false
+            ehpSv.showSalesTooltip = false
+        end
+
+        local ok, ret = pcall(origMethod, control, bagId, slotIndex, ...)
+
+        if ehpSv then
+            ehpSv.showListingsTooltip = origListings
+            ehpSv.showSalesTooltip = origSales
+        end
+
+        if not ok then
+            error(ret)
+        end
 
         -- 3. If ESO-Hub injected its custom EHP_Tooltip control, hide it only when GPP handles ESO-Hub in Gamepad mode
-        if ShouldSuppressEsoHub() then
+        if suppressEsoHub then
+            EnsureEsoHubTooltipHook()
             local ehpControl = _G["EHP_Tooltip"]
-            if ehpControl and not ehpControl:IsHidden() then
-                ehpControl:SetHidden(true)
+            if ehpControl then
+                if not ehpControl:IsHidden() then
+                    ehpControl:SetHidden(true)
+                end
+            elseif not ehpHooked then
+                zo_callLater(EnsureEsoHubTooltipHook, 10)
             end
         end
 
@@ -404,19 +397,10 @@ function GPP.OnAddOnLoaded(eventCode, addOnName)
     -- Hook tooltips ONLY after savedVars are guaranteed ready
     LoadModules()
 
-    -- Keep ESO-Hub tooltip suppression non-destructive across mode switches, zoning, reloads, and logouts
-    EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_GAMEPAD_PREFERRED_MODE_CHANGED, function(_, gamepadPreferred)
-        SyncEsoHubForGamepadMode(gamepadPreferred)
-    end)
-    EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_PLAYER_DEACTIVATED, function()
-        RestoreEsoHubSettings()
-    end)
+    -- Attach one-time render-time suppression hook for ESO-Hub's tooltip control
     EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_PLAYER_ACTIVATED, function()
-        SyncEsoHubForGamepadMode()
+        EnsureEsoHubTooltipHook()
     end)
-
-    -- Synchronize ESO-Hub's tooltip display with current UI mode
-    zo_callLater(SyncEsoHubForGamepadMode, 100)
 end
 
 EVENT_MANAGER:RegisterForEvent(GPP.name, EVENT_ADD_ON_LOADED, GPP.OnAddOnLoaded)
